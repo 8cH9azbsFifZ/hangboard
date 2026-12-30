@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baguette-Training</title>
+<meta name="description" content="Achtwöchiger Trainingsplan mit Timer und Griffanzeige für das tragbare Hangboard La Baguette und Baguette Evo.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e6ece8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1915" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+/* Idee: Das Handy liegt beim Hängen auf dem Boden. Der Timer füllt den Schirm, die Farbe sagt Hängen oder Pause,
+   das gezeichnete Holz zeigt den Griff. Eine Spalte, Holz und Reepschnur als einzige Schmuckfarben. */
+:root {
+  --bg: #e6ece8; --surface: #f8faf8; --ink: #15231d; --muted: #51635a; --line: #c5d0c9;
+  --hang: #c2410c; --hang-ink: #ffffff; --ruhe: #1f6650; --ruhe-ink: #ffffff;
+  --holz: #dcb98a; --holz-tief: #a97b46; --holz-ink: #4a3114;
+  --display: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1915; --surface: #1a2722; --ink: #e8efea; --muted: #a0b3a9; --line: #31423a;
+    --hang: #f0763a; --hang-ink: #1c0d04; --ruhe: #7cc7ab; --ruhe-ink: #0b1a14;
+    --holz: #c9a271; --holz-tief: #7b5529; --holz-ink: #2b1a07;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1915; --surface: #1a2722; --ink: #e8efea; --muted: #a0b3a9; --line: #31423a;
+  --hang: #f0763a; --hang-ink: #1c0d04; --ruhe: #7cc7ab; --ruhe-ink: #0b1a14;
+  --holz: #c9a271; --holz-tief: #7b5529; --holz-ink: #2b1a07;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.42 var(--body); }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, summary:focus-visible { outline: 3px solid var(--ruhe); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.05; margin: 0; text-wrap: balance; }
+h1 { font-size: 38px; } h2 { font-size: 25px; } h3 { font-size: 19px; }
+p, ul, ol { margin: 0; } ul, ol { padding-left: 20px; }
+li + li { margin-top: 5px; }
+small, .klein { font-size: 14px; color: var(--muted); }
+main { max-width: 520px; margin: 0 auto; padding: 18px 16px 40px; display: flex; flex-direction: column; gap: 26px; }
+section { display: flex; flex-direction: column; gap: 12px; }
+.lead { color: var(--muted); }
+.kopf { display: flex; flex-direction: column; gap: 6px; }
+
+.wahl { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--surface); }
+.wahl button { flex: 1; min-height: 44px; border: 0; background: none; padding: 6px 8px; color: var(--muted); }
+.wahl button + button { border-left: 1px solid var(--line); }
+.wahl button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 600; }
+
+.wochen { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+.wochen button {
+  min-height: 52px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 5px 0 6px;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  font: 700 21px/1 var(--display);
+}
+.wochen button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.punkte { display: flex; gap: 3px; }
+.punkte i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .55; }
+.punkte i.da { background: currentColor; opacity: 1; }
+
+.einheit { display: flex; align-items: stretch; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; overflow: hidden; }
+.einheit.dran { border-color: var(--hang); box-shadow: inset 5px 0 0 var(--hang); }
+.einheit .los { flex: 1; min-width: 0; text-align: left; border: 0; background: none; padding: 12px 8px 12px 17px; display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 2px; align-items: baseline; }
+.einheit .name { font: 700 22px/1.1 var(--display); }
+.einheit .min { font: 700 20px/1.1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.einheit .was { grid-column: 1 / -1; color: var(--muted); font-size: 15px; }
+.haken { flex: none; width: 54px; border: 0; border-left: 1px solid var(--line); background: none; display: grid; place-items: center; }
+.haken span { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; }
+.haken[aria-pressed="true"] span { background: var(--ruhe); border-color: var(--ruhe); }
+.haken[aria-pressed="true"] span::after { content: ""; width: 6px; height: 11px; border: solid var(--ruhe-ink); border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg); }
+
+.tafel { background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: 12px; color: var(--ink); }
+.brett { display: block; width: 100%; height: auto; }
+.brett .korpus { fill: var(--holz); } .brett .loch { fill: var(--holz-tief); }
+.brett .aktiv { fill: var(--hang); }
+.brett .schnur { stroke: var(--muted); stroke-width: 4; fill: none; }
+.brett .finger { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
+.brett text { font: 700 19px var(--display); fill: var(--muted); text-anchor: middle; }
+.brett text.an { fill: var(--hang); font-size: 25px; }
+.brett text.marke { fill: var(--holz-ink); font-size: 13px; }
+
+.griffe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; min-width: 0; }
+figcaption { font-size: 14px; line-height: 1.25; color: var(--muted); }
+figcaption b { color: var(--ink); display: block; }
+.hand { width: 100%; max-width: 120px; aspect-ratio: 1; }
+.hand .holz { fill: var(--holz); } .hand .fing { fill: none; stroke: var(--ink); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.fig { width: 100%; max-width: 130px; aspect-ratio: 1; }
+.fig .b, .fig .h, .fig .p, .fig .g, .fig .s { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fig .b { stroke: var(--ink); stroke-width: 5; } .fig .h { stroke: var(--hang); stroke-width: 5; }
+.fig .p { stroke: var(--muted); stroke-width: 2; } .fig .g { stroke: var(--holz-tief); stroke-width: 6; }
+.fig .s { stroke: var(--muted); stroke-width: 2; } .fig .k { fill: var(--ink); }
+.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.rollen { position: relative; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 9px; vertical-align: top; } tr + tr td { border-top: 1px solid var(--line); }
+th { font: 700 16px/1.1 var(--display); border-bottom: 2px solid var(--line); } td:first-child { font-weight: 700; }
+tr.jetzt td { background: color-mix(in srgb, var(--ruhe) 14%, transparent); }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: 0 14px; }
+summary { font: 700 19px/1.1 var(--display); padding: 14px 0; cursor: pointer; }
+details > div { padding: 0 0 14px; display: flex; flex-direction: column; gap: 9px; }
+
+#lauf { min-height: 100%; background: var(--bg); }
+#lauf .innen { max-width: 520px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+#lauf[data-art="hang"] { background: var(--hang); color: var(--hang-ink); }
+.oben { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.oben button { border: 0; background: none; min-height: 44px; padding: 0 4px; font-weight: 600; }
+.oben span { flex: 1; text-align: center; min-width: 0; }
+.balken { height: 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 22%, transparent); overflow: hidden; }
+.balken i { display: block; height: 100%; width: 0; background: currentColor; }
+.uhr { text-align: center; display: flex; flex-direction: column; align-items: center; }
+.phase { font: 700 28px/1 var(--display); }
+.zahl { font: 700 min(43vw, 188px)/.95 var(--display); font-variant-numeric: tabular-nums; }
+#lauf[data-art="pause"] .zahl, #lauf[data-art="pause"] .phase { color: var(--ruhe); }
+.ziel { font: 700 25px/1.1 var(--display); } .stand { font-size: 16px; }
+.zeigen { display: flex; flex-direction: column; gap: 8px; }
+.neben { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; }
+.neben .hand { max-width: 84px; }
+.tasten { margin-top: auto; display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 8px; }
+.taste { min-height: 56px; border-radius: 11px; border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent); background: none; font: 700 18px/1.05 var(--display); padding: 4px; }
+.taste.haupt { background: var(--ink); color: var(--bg); border-color: transparent; font-size: 22px; }
+#lauf[data-art="hang"] .taste.haupt { background: var(--hang-ink); color: var(--hang); }
+.meldung { text-align: center; font-size: 14px; }
+</style>
+</head>
+<body>
+<main id="start">
+  <header class="kopf">
+    <h1>Baguette-Training</h1>
+    <p class="lead">Acht Wochen unterwegs, nur mit der Baguette. Drei kurze Einheiten pro Woche, zum Beispiel Montag, Donnerstag und Samstag.</p>
+  </header>
+  <section aria-label="Woche und Einheit">
+    <div class="wochen" id="wochen"></div>
+    <div><h2 id="wtitel"></h2><p class="lead" id="wtext"></p></div>
+    <div id="einheiten" style="display:flex;flex-direction:column;gap:8px"></div>
+  </section>
+  <section>
+    <h2>Dein Aufbau</h2>
+    <div class="wahl" id="modell" role="group" aria-label="Modell"><button data-w="alt">La Baguette</button><button data-w="evo">Baguette Evo</button></div>
+    <div class="wahl" id="aufbau" role="group" aria-label="Aufhängung"><button data-w="haengt">Aufgehängt</button><button data-w="fuss">Fuß in der Schlinge</button></div>
+    <div class="tafel neben" style="grid-template-columns:110px 1fr"><div id="aufbaubild"></div><p id="aufbautext"></p></div>
+  </section>
+  <section id="ablegen">
+    <h2>Ohne Netz nutzen</h2>
+    <p>Leg die Seite auf den Home-Bildschirm und öffne sie dort einmal mit Netz. Danach startet sie auch offline.</p>
+    <ul>
+      <li><b>iPhone, in Safari:</b> Teilen-Symbol, dann „Zum Home-Bildschirm“.</li>
+      <li><b>Android, in Chrome:</b> Menü mit den drei Punkten, dann „Zum Startbildschirm hinzufügen“ oder „App installieren“.</li>
+    </ul>
+    <p class="klein">Mach das vor der ersten Einheit: Die Haken gelten nur dort, wo du sie setzt.</p>
+  </section>
+  <section>
+    <h2>Die Griffe</h2>
+    <div class="tafel" id="brettA"></div>
+    <div class="tafel" id="brettB"></div>
+    <p class="klein" id="bretttext"></p>
+    <div class="griffe tafel" id="haltungen"></div>
+  </section>
+  <section>
+    <h2>So viel Kraft</h2>
+    <ul>
+      <li><b>Halten:</b> 6 bis 7 von 10. Hör auf, solange du noch 5 bis 10 Sekunden könntest.</li>
+      <li><b>Ausdauer:</b> 3 bis 4 von 10. Die Unterarme werden warm, brennen aber nicht.</li>
+      <li><b>Zu schwer?</b> Mehr Gewicht auf die Füße. <b>Zu leicht?</b> Weniger. Die Zeiten bleiben gleich.</li>
+      <li><b>Sofort aufhören</b> bei stechendem Schmerz in Finger, Ellbogen oder Schulter. Bleibt er oder schwillt etwas an, lass es ärztlich ansehen.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>Alle acht Wochen</h2>
+    <div class="rollen"><table><thead><tr><th>Woche</th><th>Halten</th><th>Ausdauer</th><th>Kraft</th></tr></thead><tbody id="plan"></tbody></table></div>
+  </section>
+  <section>
+    <details><summary>Klettern unterwegs und danach</summary><div>
+      <p>Kommst du unterwegs an Fels oder in eine Halle, geh klettern. Das ersetzt an dem Tag die Ausdauer oder die Kraft-Einheit.</p>
+      <p>Zwischen Halten und Ausdauer liegen mindestens zwei freie Tage. Eine Einheit verpasst? Weitermachen, nichts nachholen.</p>
+      <p>Der Plan hält Finger, Zugkraft und Rumpf in Form. Klettertechnik und Kopf trainiert er nicht. Fang zu Hause deshalb zwei Wochen lang deutlich unter deinem alten Grad an.</p>
+    </div></details>
+    <details><summary>Quellen</summary><div class="klein">
+      <p>Halten: Density Hangs nach Dr. Tyler Nelson, Einsteigerfassung. Ausdauer: Repeater 7:3 (Crimpd, StrengthClimbing). Neue Handhaltung und Aufwärmen: Eva López. Kraft-Einheit: „Gimme Kraft! AIR“ (Friedrich, Matros, Korb).</p>
+      <p>Der Wochenaufbau, die Fußhilfe und die Fassung für den Fuß in der Schlinge sind eine Anpassung an die Baguette, kein geprüftes Programm.</p>
+      <p>Griffmaße: Händlerangaben und Produktfotos von YY Vertical. Im Zweifel gilt die eingravierte Zahl. Private Seite, ohne Verbindung zu YY Vertical.</p>
+    </div></details>
+  </section>
+</main>
+
+<div id="lauf" hidden><div class="innen">
+  <div class="oben"><button id="ende">Beenden</button><span id="block"></span><button id="ton"></button></div>
+  <div class="balken"><i id="fort"></i></div>
+  <div class="uhr"><div class="phase" id="phase" aria-live="polite"></div><div class="zahl" id="zahl"></div><div class="ziel" id="ziel"></div><div class="stand" id="stand"></div></div>
+  <div class="tafel zeigen" id="zeigen"></div>
+  <p class="meldung" id="meldung" hidden></p>
+  <div class="tasten"><button class="taste" id="zurueck">Zurück</button><button class="taste haupt" id="haupt"></button><button class="taste" id="vor">Weiter</button></div>
+</div></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+/* ---------- Plan ---------- */
+// halten: Sätze, Sekunden je Hang, Pause im Satz; neu: Sätze mit halb aufgestellten Fingern und Leiste
+// ausdauer: Griff je Satz (6 × 7 s Hang, 3 s Pause); runden: Kraft-Zirkel
+const S = "stange";
+const PLAN = [
+  { name: "Ankommen", text: "Finger und Sehnen an die Leiste gewöhnen. Es darf sich zu leicht anfühlen.", halten: [3, 20, 10], ausdauer: [S, S], runden: 2 },
+  { name: "Ankommen", text: "Ein Satz mehr, gleiche Anstrengung.", halten: [4, 20, 10], ausdauer: [S, S, S], runden: 2 },
+  { name: "Aufbau", text: "Mehr Sätze. Die Füße helfen weiter mit.", halten: [5, 20, 10], ausdauer: [S, S, "25", "25"], runden: 3 },
+  { name: "Leichte Woche", text: "Weniger Umfang, damit die Finger nachkommen.", halten: [3, 20, 10], ausdauer: [S, S], runden: 2 },
+  { name: "Neue Handhaltung", text: "Längere Hangs. Dazu kommen kurze Sätze mit halb aufgestellten Fingern.", halten: [3, 30, 15], neu: [2, "25"], ausdauer: [S, S, "25", "25"], runden: 3 },
+  { name: "Neue Handhaltung", text: "Ein Satz mehr beim Halten und bei der Ausdauer.", halten: [4, 30, 15], neu: [2, "25"], ausdauer: [S, "25", "25", "25", S], runden: 3 },
+  { name: "Stärkste Woche", text: "Die kurzen Sätze wandern auf 20 mm. Nur, wenn 25 mm sauber ging.", halten: [4, 30, 15], neu: [3, "20"], ausdauer: [S, "25", "25", "25", "25", S], runden: 3 },
+  { name: "Ausklang", text: "Leicht aufhören und frisch zurück an die Wand.", halten: [3, 20, 10], ausdauer: [S, "25", S], runden: 2 }
+];
+const EINHEIT = { A: "Halten", B: "Ausdauer", C: "Kraft" };
+const HALTUNG = {
+  stange: ["Ganze Hand", "über die Stange greifen"],
+  haengend: ["Hängende Hand", "Finger fast gestreckt, Daumen locker"],
+  halb: ["Halb aufgestellt", "Mittelgelenk im rechten Winkel, Daumen bleibt weg"]
+};
+
+/* ---------- Figuren ---------- */
+const boden = '<line class="p" x1="8" y1="110" x2="112" y2="110"/>', stg = '<line class="g" x1="14" y1="22" x2="106" y2="22"/>';
+const fig = t => `<svg class="fig" viewBox="0 0 120 120" aria-hidden="true">${t}</svg>`;
+const F = {
+  klimm: [stg + '<polyline class="b" points="52,57 68,57"/><polyline class="b" points="60,57 60,88"/><polyline class="b" points="60,88 57,103 56,117"/><polyline class="b" points="60,88 63,103 64,117"/><polyline class="h" points="45,22 48,40 52,57"/><polyline class="h" points="75,22 72,40 68,57"/><circle class="k" cx="60" cy="46" r="7.5"/>',
+          stg + '<polyline class="b" points="52,30 68,30"/><polyline class="b" points="60,30 60,62"/><polyline class="b" points="60,62 57,78 56,93"/><polyline class="b" points="60,62 63,78 64,93"/><polyline class="h" points="45,22 38,43 52,30"/><polyline class="h" points="75,22 82,43 68,30"/><circle class="k" cx="60" cy="11" r="7.5"/>'],
+  liege: [boden + '<polyline class="b" points="84,70 53,85 22,100 19,108"/><polyline class="h" points="84,70 83,90 82,109"/><circle class="k" cx="97" cy="62" r="7.5"/>',
+          boden + '<polyline class="b" points="86,93 54,97 22,102 19,108"/><polyline class="h" points="86,93 71,88 79,109"/><circle class="k" cx="99" cy="87" r="7.5"/>'],
+  knie: ['<line class="g" x1="46" y1="17" x2="74" y2="17"/><polyline class="b" points="60,20 60,54 60,84"/><polyline class="h" points="60,84 60,117"/><circle class="k" cx="66" cy="44" r="7.5"/>',
+         '<line class="g" x1="46" y1="17" x2="74" y2="17"/><polyline class="b" points="60,20 60,54 60,84"/><polyline class="h" points="60,84 80,79 82,99"/><circle class="k" cx="66" cy="44" r="7.5"/>'],
+  beuge: [boden + '<polyline class="b" points="60,31 60,64"/><polyline class="b" points="60,33 63,48 65,62"/><polyline class="h" points="60,64 60,87 60,109 72,109"/><circle class="k" cx="60" cy="20" r="7.5"/>',
+          boden + '<polyline class="b" points="63,56 46,86"/><polyline class="b" points="63,57 79,58 95,56"/><polyline class="h" points="46,86 71,87 60,109 72,109"/><circle class="k" cx="70" cy="45" r="7.5"/>'],
+  hollow: [boden + '<polyline class="b" points="37,95 53,91 69,87"/><polyline class="b" points="65,104 80,84 100,86"/><polyline class="h" points="37,95 65,104"/><circle class="k" cx="27" cy="86" r="7.5"/>',
+           boden + '<polyline class="b" points="38,96 24,88 10,80"/><polyline class="b" points="66,104 87,98 108,90"/><polyline class="h" points="38,96 66,104"/><circle class="k" cx="29" cy="84" r="7.5"/>'],
+  beinheben: [boden + '<polyline class="b" points="32,104 64,104"/><polyline class="h" points="64,104 86,104 108,104"/><circle class="k" cx="20" cy="101" r="7.5"/>',
+              boden + '<polyline class="b" points="32,104 64,104"/><polyline class="h" points="64,104 66,82 68,60"/><circle class="k" cx="20" cy="101" r="7.5"/>'],
+  zug: [boden + '<polyline class="s" points="42,68 60,108 78,68"/><line class="g" x1="34" y1="68" x2="86" y2="68"/><polyline class="b" points="60,32 60,70"/><polyline class="b" points="60,70 60,108"/><polyline class="b" points="60,70 76,90 80,108"/><polyline class="h" points="60,34 40,50 44,68"/><polyline class="h" points="60,34 80,50 76,68"/><circle class="k" cx="60" cy="20" r="7.5"/>'],
+  fussmodus: [boden + '<polyline class="s" points="42,76 60,108 78,76"/><line class="g" x1="34" y1="76" x2="86" y2="76"/><polyline class="b" points="60,34 60,72"/><polyline class="b" points="60,72 60,108"/><polyline class="b" points="60,72 76,90 80,108"/><polyline class="h" points="60,36 44,56 44,76"/><polyline class="h" points="60,36 76,56 76,76"/><circle class="k" cx="60" cy="22" r="7.5"/>'],
+  haengmodus: [boden + '<polyline class="s" points="34,24 60,2 86,24"/><line class="g" x1="28" y1="24" x2="92" y2="24"/><polyline class="b" points="52,58 68,58"/><polyline class="b" points="60,58 60,84"/><polyline class="b" points="60,84 72,94 66,108"/><polyline class="b" points="60,84 56,96 48,108"/><polyline class="h" points="44,24 48,42 52,58"/><polyline class="h" points="76,24 72,42 68,58"/><circle class="k" cx="60" cy="47" r="7.5"/>']
+};
+const paar = (n, a, b) => `<div class="zwei"><figure>${fig(F[n][0])}<figcaption>${a}</figcaption></figure>${F[n][1] ? `<figure>${fig(F[n][1])}<figcaption>${b}</figcaption></figure>` : ""}</div>`;
+
+function hand(art) {
+  const voll = '<path class="holz" d="M52 26h46a6 6 0 0 1 6 6v40a6 6 0 0 1-6 6H52a6 6 0 0 1-6-6V32a6 6 0 0 1 6-6z"/>';
+  const nut = '<path class="holz" d="M58 18h48a6 6 0 0 1 6 6v52a6 6 0 0 1-6 6H58a6 6 0 0 1-6-6V60h40V32H52v-8a6 6 0 0 1 6-6z"/>';
+  const p = { stange: "34,116 34,60 40,22 74,14 106,22 112,44", haengend: "36,116 34,92 42,68 58,49 84,53", halb: "28,116 28,80 30,47 57,48 84,53" }[art];
+  return `<svg class="hand" viewBox="0 0 124 124" aria-hidden="true">${art === "stange" ? voll : nut}<polyline class="fing" points="${p}"/></svg>`;
+}
+
+/* ---------- Board ---------- */
+// Maße in mm, von links; h = Hand
+const BRETT = {
+  alt: { l: 470, A: [["25", 38, 119, "l"], ["20", 119, 200, "l"], ["20", 270, 351, "r"], ["25", 351, 432, "r"]],
+         B: [["10", 35, 115], ["15", 130, 180], ["30", 197, 273], ["15", 290, 340], ["10", 355, 435]] },
+  evo: { l: 520, A: [["20", 46, 130, "l"], ["25", 130, 207, "l"], ["25", 313, 390, "r"], ["20", 390, 474, "r"]],
+         B: [["30", 217, 303]] }
+};
+function brett(modell, seite, griff) {
+  const b = BRETT[modell], L = b.l, o = 46;
+  let s = `<path class="schnur" d="M20 ${o + 8}L62 0M${L - 20} ${o + 8}L${L - 62} 0"/><rect class="korpus" x="2" y="${o}" width="${L - 4}" height="60" rx="${modell === "evo" ? 12 : 28}"/>`;
+  const an = g => g[0] === griff;
+  // zusammenhängende Nuten zuerst, dann die aktive Hälfte
+  b[seite].forEach(g => { s += `<rect class="${an(g) ? "aktiv" : "loch"}" x="${g[1] + 1}" y="${o + 15}" width="${g[2] - g[1] - 2}" height="30" rx="11"/>`; });
+  if (seite === "A") s += `<text class="marke" x="${L / 2}" y="${modell === "evo" ? o + 28 : o + 35}"${modell === "evo" ? ` transform="rotate(180 ${L / 2} ${o + 30})"` : ""}>YY VERTICAL</text>`;
+  if (griff === "stange") s += `<rect class="aktiv" x="42" y="${o - 3}" width="${L - 84}" height="9" rx="4"/><text class="an" x="${L / 2}" y="30">Stange</text>`;
+  else b[seite].forEach(g => { s += `<text class="${an(g) ? "an" : ""}" x="${(g[1] + g[2]) / 2}" y="${o - 9}">${g[0]}</text>`; });
+  const finger = (m, y1, y2) => { for (let i = 0; i < 4; i++) s += `<rect class="finger" x="${m - 37 + i * 18.5}" y="${y1 + (i === 0 || i === 3 ? 3 : 0)}" width="17.5" height="${y2 - y1}" rx="8.5"/>`; };
+  if (griff === "stange") { finger(L * .24, o - 9, 142); finger(L * .76, o - 9, 142); }
+  else if (griff) b[seite].filter(an).forEach(g => finger((g[1] + g[2]) / 2, o + 26, 144));
+  const besch = griff ? (griff === "stange" ? "Hände über die Stange" : `Beide Hände auf ${griff} mm`) : `Leisten: ${b[seite].map(g => g[0] + " mm").join(", ")}`;
+  return `<svg class="brett" viewBox="0 0 ${L} ${griff ? 150 : 110}" role="img" aria-label="${besch}">${s}</svg>`;
+}
+
+/* ---------- Schritte einer Einheit ---------- */
+function schritte(e, w, aufbau) {
+  const p = PLAN[w], fuss = aufbau === "fuss", r = [];
+  const zug = v => fuss ? `Langsam anziehen, ${v} von 10.` : `Füße bleiben am Boden oder auf einem Stuhl, ${v} von 10.`;
+  const tun = (sek, titel, hinweis, x) => r.push(Object.assign({ art: "tun", sek, titel, hinweis }, x));
+  const pause = (sek, x) => r.push(Object.assign({ art: "pause", sek }, x));
+  const hang = (sek, griff, haltung, stand, hinweis, block) => r.push({ art: "hang", sek, griff, haltung, stand, hinweis, block });
+  const letztePause = () => { if (r[r.length - 1].art === "pause") r.pop(); };
+
+  tun(60, "Arme kreisen", "Groß und klein, in beide Richtungen. Danach die Handgelenke drehen.", { block: "Aufwärmen" });
+  tun(30, "Hände öffnen und schließen", "Zügig und ganz weit auf.", { block: "Aufwärmen" });
+  if (e !== "C") {
+    pause(15, { block: "Aufwärmen" });
+    const auf = [[S, "2 bis 3"], [S, "3"]];
+    if (e === "A") auf.push(["25", "3 bis 4"], ["25", "4"], ["25", "5"], ["25", "6"]);
+    else if (p.ausdauer.includes("25")) auf.push(["25", "3"]);
+    auf.forEach(([g, v], i) => { hang(10, g, g === S ? S : "haengend", `Hang ${i + 1} von ${auf.length}`, zug(v), "Aufwärmen"); pause(60, { block: "Aufwärmen" }); });
+  }
+  if (e === "A") {
+    if (p.neu) for (let i = 1; i <= p.neu[0]; i++) {
+      hang(10, p.neu[1], "halb", `Satz ${i} von ${p.neu[0]}`, zug("6") + " Fühlt es sich unsicher an, nimm die hängende Hand auf 25 mm.", "Neue Handhaltung"); pause(180, { block: "Neue Handhaltung" });
+    }
+    const [s, a, q] = p.halten;
+    for (let i = 1; i <= s; i++) {
+      hang(a, "25", "haengend", `Satz ${i} von ${s}, Hang 1 von 2`, zug("6 bis 7") + " Schultern aktiv, ruhig atmen.", "Halten"); pause(q, { block: "Halten" });
+      hang(a, "25", "haengend", `Satz ${i} von ${s}, Hang 2 von 2`, zug("6 bis 7") + " Schultern aktiv, ruhig atmen.", "Halten"); pause(180, { block: "Halten" });
+    }
+    letztePause();
+  }
+  if (e === "B") {
+    p.ausdauer.forEach((g, i) => {
+      for (let k = 1; k <= 6; k++) { hang(7, g, g === S ? S : "haengend", `Satz ${i + 1} von ${p.ausdauer.length}, Hang ${k} von 6`, zug("3 bis 4") + " Es soll nicht brennen.", "Ausdauer"); pause(k < 6 ? 3 : 120, { block: "Ausdauer" }); }
+    });
+    letztePause();
+  }
+  if (e === "C") {
+    const uebungen = [
+      fuss ? { sek: 20, titel: "Zug halten", hinweis: "Fuß in die Schlinge, Ellbogen beugen und gleichmäßig nach oben ziehen, 6 von 10.", bild: paar("zug", "Ellbogen gebeugt halten") }
+           : { wdh: 5, titel: "Klimmzug", hinweis: "Über die Stange greifen. Die Füße helfen so viel mit, dass alle fünf sauber gehen.", bild: paar("klimm", "Langer Hang", "Kinn über der Stange") },
+      { wdh: 12, titel: "Liegestütz", hinweis: "Körper bleibt eine Linie. Leichter: auf den Knien.", bild: paar("liege", "Arme gestreckt", "Brust knapp über dem Boden") },
+      fuss ? { wdh: 10, titel: "Beine heben im Liegen", hinweis: "Unteren Rücken in den Boden drücken, langsam ablassen.", bild: paar("beinheben", "Beine lang", "Beine senkrecht") }
+           : { wdh: 10, titel: "Knie heben im Hang", hinweis: "Über die Stange greifen, ohne Schwung bis auf Hüfthöhe.", bild: paar("knie", "Ruhig hängen", "Knie auf Hüfthöhe") },
+      { wdh: 15, titel: "Kniebeuge", hinweis: "Fersen bleiben am Boden, Brust oben.", bild: paar("beuge", "Aufrecht stehen", "Hüfte tief") },
+      { sek: 20, titel: "Hollow Body", hinweis: "Unteren Rücken in den Boden drücken. Hebt er ab, Knie anziehen.", bild: paar("hollow", "Leichter", "Ziel") }
+    ];
+    pause(15, { block: "Zirkel" });
+    for (let k = 1; k <= p.runden; k++) uebungen.forEach((u, i) => {
+      r.push(Object.assign({ art: "tun", stand: `Runde ${k} von ${p.runden}, Übung ${i + 1} von 5`, block: "Zirkel" }, u));
+      pause(i < 4 ? 30 : 90, { block: "Zirkel" });
+    });
+    letztePause();
+  }
+  return r;
+}
+const dauer = r => Math.round(r.reduce((s, x) => s + (x.sek || x.wdh * 3), 0) / 60);
+
+/* ---------- Gespeichertes ---------- */
+const KEY = "baguette-v1";
+let st = { modell: "alt", aufbau: "haengt", ton: true, fertig: {} };
+try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (_) {}
+const merke = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (_) {} };
+const da = (w, e) => !!st.fertig[(w + 1) + e];
+function naechste() { for (let w = 0; w < 8; w++) for (const e of "ABC") if (!da(w, e)) return [w, e]; return [7, null]; }
+let woche = naechste()[0];
+
+/* ---------- Übersicht ---------- */
+function griffText(e, w) {
+  const p = PLAN[w];
+  if (e === "A") return `${p.halten[0]} × 2 × ${p.halten[1]} s auf 25 mm` + (p.neu ? `, dazu ${p.neu[0]} × 10 s halb aufgestellt auf ${p.neu[1]} mm` : "");
+  if (e === "B") return `${p.ausdauer.length} × 6 × 7 s, ` + (p.ausdauer.includes("25") ? "Stange und 25 mm" : "nur Stange");
+  return `${p.runden} Runden: ` + (st.aufbau === "fuss" ? "Zug, Liegestütz, Beine heben, Kniebeuge, Hollow Body" : "Klimmzug, Liegestütz, Knie heben, Kniebeuge, Hollow Body");
+}
+function zeichne() {
+  $("wochen").innerHTML = PLAN.map((p, w) => `<button data-w="${w}" aria-pressed="${w === woche}" aria-label="Woche ${w + 1}, ${[..."ABC"].filter(e => da(w, e)).length} von 3 erledigt">${w + 1}<span class="punkte">${[..."ABC"].map(e => `<i class="${da(w, e) ? "da" : ""}"></i>`).join("")}</span></button>`).join("");
+  $("wtitel").textContent = `Woche ${woche + 1}: ${PLAN[woche].name}`; $("wtext").textContent = PLAN[woche].text;
+  const [nw, ne] = naechste();
+  $("einheiten").innerHTML = [..."ABC"].map(e => `<div class="einheit${nw === woche && ne === e ? " dran" : ""}"><button class="los" data-e="${e}"><span class="name">${EINHEIT[e]}</span><span class="min">${dauer(schritte(e, woche, st.aufbau))} min</span><span class="was">${griffText(e, woche)}</span></button><button class="haken" data-h="${e}" aria-pressed="${da(woche, e)}" aria-label="${EINHEIT[e]} erledigt"><span></span></button></div>`).join("");
+  for (const g of ["modell", "aufbau"]) $(g).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.w === st[g]));
+  $("aufbaubild").innerHTML = fig(F[st.aufbau === "fuss" ? "fussmodus" : "haengmodus"][0]);
+  $("aufbautext").innerHTML = st.aufbau === "fuss"
+    ? "Kein fester Punkt da? Stell einen Fuß in die Schlinge und zieh die Baguette mit beiden Händen nach oben. Griffe und Zeiten bleiben gleich."
+    : "Häng sie an einen festen Balken, dicken Ast oder Haken, der dich sicher trägt, nie an eine Türklinke. Belaste sie erst vorsichtig und prüf Knoten und Schnur. Die Füße bleiben am Boden.";
+  $("brettA").innerHTML = brett(st.modell, "A"); $("brettB").innerHTML = brett(st.modell, "B");
+  $("bretttext").textContent = st.modell === "alt"
+    ? "Vorn liegt 25 mm außen und 20 mm innen, hinten 10, 15 und 30 mm. Der Plan nutzt die Stange, 25 und 20 mm. In die 30er passt nur eine Hand, 10 und 15 mm sind für den Anfang zu klein."
+    : "Dreh die Evo so, dass die 25 aufrecht steht, das Logo steht dann auf dem Kopf. 25 mm liegt innen, 20 mm außen. In die 30er hinten passt nur eine Hand. Die flachen Leisten von 6 bis 15 mm sind für den Anfang zu klein und hier nicht gezeichnet.";
+  $("haltungen").innerHTML = Object.entries(HALTUNG).map(([k, t]) => `<figure>${hand(k)}<figcaption><b>${t[0]}</b>${t[1]}</figcaption></figure>`).join("");
+  $("plan").innerHTML = PLAN.map((p, w) => `<tr class="${w === woche ? "jetzt" : ""}"><td>${w + 1}</td><td>${p.halten[0]} × 2 × ${p.halten[1]}&nbsp;s${p.neu ? `<br>+ ${p.neu[0]} × 10&nbsp;s halb, ${p.neu[1]}&nbsp;mm` : ""}</td><td>${p.ausdauer.length} × 6 × 7&nbsp;s</td><td>${p.runden}&nbsp;Runden</td></tr>`).join("");
+}
+$("wochen").onclick = ev => { const b = ev.target.closest("button"); if (b) { woche = +b.dataset.w; zeichne(); } };
+for (const g of ["modell", "aufbau"]) $(g).onclick = ev => { const b = ev.target.closest("button"); if (b) { st[g] = b.dataset.w; merke(); zeichne(); } };
+$("einheiten").onclick = ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.h) { const k = (woche + 1) + b.dataset.h; if (st.fertig[k]) delete st.fertig[k]; else st.fertig[k] = Date.now(); merke(); zeichne(); }
+  else { tonAn(); starte(b.dataset.e, woche); }
+};
+
+/* ---------- Ton und Bildschirm ---------- */
+let ac = null, sperre = null;
+function tonAn() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== "running") ac.resume(); } catch (_) {} }
+function piep(hz, s) {
+  if (!st.ton || !ac) return;
+  try { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.frequency.value = hz; g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.001, t + s); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + s); } catch (_) {}
+}
+const brumm = m => { try { if (navigator.vibrate) navigator.vibrate(m); } catch (_) {} };
+async function wach() {
+  try { sperre = await navigator.wakeLock.request("screen"); $("meldung").hidden = true; }
+  catch (_) { $("meldung").textContent = "Damit der Bildschirm anbleibt, stell die automatische Sperre für das Training aus."; $("meldung").hidden = false; }
+}
+
+/* ---------- Timer ---------- */
+let L = null; // {e, w, r, i, rest (ms), bis, laeuft, pieps}
+const setze = id => { L.i = id; L.rest = (L.r[id].sek || 0) * 1000; L.pieps = 4; L.bis = performance.now() + L.rest; };
+function starte(e, w, i = 0, rest = null) {
+  L = { e, w, r: schritte(e, w, st.aufbau), i: 0, laeuft: rest === null }; setze(Math.min(i, L.r.length - 1));
+  if (rest !== null) L.rest = rest;
+  $("start").hidden = true; $("lauf").hidden = false; scrollTo(0, 0); wach(); bild();
+}
+function schliesse() { L = null; try { if (sperre) sperre.release(); } catch (_) {} sperre = null; $("lauf").hidden = true; $("start").hidden = false; woche = naechste()[0]; zeichne(); scrollTo(0, 0); }
+function weiter() {
+  if (L.i + 1 >= L.r.length) {
+    st.fertig[(L.w + 1) + L.e] = Date.now(); merke(); L.fertig = true; L.laeuft = false; piep(660, .2); setTimeout(() => piep(990, .6), 220); brumm([200, 100, 400]); bild(); return;
+  }
+  const alt = L.r[L.i].art; setze(L.i + 1); const neu = L.r[L.i];
+  if (neu.art === "hang") { piep(1050, .5); brumm(300); } else if (alt === "hang") { piep(440, .5); brumm([120, 80, 120]); } else piep(780, .3);
+  bild();
+}
+function bild() {
+  const x = L.r[L.i], folgt = L.r.slice(L.i).find(y => y.art !== "pause"), z = x.art === "pause" ? folgt : x;
+  $("lauf").dataset.art = L.fertig ? "fertig" : x.art;
+  $("ton").textContent = st.ton ? "Ton an" : "Ton aus";
+  $("fort").style.width = (L.fertig ? 100 : 100 * L.i / L.r.length) + "%";
+  $("block").textContent = `${EINHEIT[L.e]}, Woche ${L.w + 1}`;
+  $("zurueck").hidden = $("vor").hidden = !!L.fertig;
+  if (L.fertig) {
+    $("phase").textContent = "Geschafft"; $("zahl").textContent = ""; $("ziel").textContent = "Einheit ist abgehakt";
+    $("stand").textContent = L.e === "C" ? "Morgen darfst du die Finger ausruhen." : "Gönn den Fingern jetzt mindestens zwei freie Tage.";
+    $("zeigen").innerHTML = "<p>Schüttle die Arme aus und beweg Finger und Handgelenke locker durch.</p>"; $("haupt").textContent = "Zur Übersicht"; return;
+  }
+  $("phase").textContent = x.art === "hang" ? (st.aufbau === "fuss" ? "Ziehen" : "Hängen") : x.art === "pause" ? "Pause" : z.block;
+  const wo = z.griff ? (z.griff === "stange" ? "Stange, ganze Hand" : `${z.griff} mm, ${z.haltung === "halb" ? "halb aufgestellt" : "hängende Hand"}`) : z.titel;
+  $("ziel").textContent = (x.art === "pause" ? "Gleich: " : "") + wo + (x.art === "pause" && z.sek && z.griff ? `, ${z.sek}\u00a0s` : "");
+  $("stand").textContent = z.stand ? (z.griff && z.block === "Aufwärmen" ? "Aufwärmen, " : "") + z.stand : "";
+  $("zeigen").innerHTML = z.griff ? brett(st.modell, "A", z.griff) + `<div class="neben">${hand(z.haltung)}<p><b>${HALTUNG[z.haltung][0]}:</b> ${HALTUNG[z.haltung][1]}. ${z.hinweis}</p></div>` : (z.bild || "") + `<p>${z.hinweis}</p>`;
+  zahl();
+}
+function zahl() {
+  const x = L.r[L.i];
+  const s = Math.ceil(L.rest / 1000);
+  $("zahl").textContent = x.wdh ? x.wdh + "×" : s > 60 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : s;
+  $("haupt").textContent = x.wdh ? "Fertig" : L.laeuft ? "Anhalten" : "Fortsetzen";
+}
+function halt() { if (L && !L.fertig && L.laeuft && L.r[L.i].sek) { L.rest = Math.max(0, L.bis - performance.now()); L.laeuft = false; zahl(); } }
+function tick() {
+  if (!L || L.fertig || !L.laeuft || !L.r[L.i].sek) return;
+  L.rest = L.bis - performance.now();
+  if (L.rest <= 0) return weiter();
+  const s = Math.ceil(L.rest / 1000);
+  if (s < L.pieps && s <= 3) { if (L.r[L.i].sek > 5) piep(620, .12); L.pieps = s; }
+  zahl();
+}
+setInterval(tick, 100);
+$("haupt").onclick = () => {
+  tonAn(); if (L.fertig) return schliesse();
+  if (L.r[L.i].wdh) { L.laeuft = true; return weiter(); }
+  if (L.laeuft) halt(); else { L.bis = performance.now() + L.rest; L.laeuft = true; zahl(); if (!sperre || sperre.released) wach(); }
+};
+$("vor").onclick = () => { tonAn(); weiter(); };
+$("zurueck").onclick = () => { setze(Math.max(0, L.i - 1)); bild(); };
+$("ende").onclick = schliesse;
+$("ton").onclick = () => { st.ton = !st.ton; merke(); tonAn(); bild(); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) halt(); });
+
+/* ---------- Start ---------- */
+$("ablegen").hidden = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+zeichne();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
