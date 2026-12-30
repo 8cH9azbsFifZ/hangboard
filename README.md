@@ -26,6 +26,10 @@ This was motivation for me to learn new technologies and build an own smart hang
 - Uses preexisting [exercise files](./exercises/README.md) - easily extendable 
 - Modular design for easy customization (further sensors, calculations, exercises, frontends)
 
+## Training on the road
+[Baguette-Training](https://8ch9azbsfifz.github.io/hangboard/baguette/) is a standalone phone page (German) with timer and
+grip display for the portable hangboard "La Baguette". It needs no sensors and no backend: [frontend/baguette](./frontend/baguette/README.md).
+
 # Getting started
 *STATUS: In Development - Towards a reproduceable prototype.*
 
