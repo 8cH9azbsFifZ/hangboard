@@ -38,10 +38,11 @@ Anpassbar: `git config ai-tokens.effort-factor`, `ai-tokens.rate-{code,tests,doc
 
 | Commits | Calls | Input | Cached | Output | AIU | Std. ohne KI |
 |--:|--:|--:|--:|--:|--:|--:|
-| 1 | 16 | 5041053 | 4741815 | 12591 |  | 1.7 |
+| 2 | 18 | 5700794 | 5393082 | 19622 |  | 5.8 |
 
 ## Commits
 
 | ID | Datum | Betreff | Agent/Modell(e) | Calls | Input | Cached | Output | AIU | Zeilen c/t/d/k/− | Std. ohne KI |
 |---|---|---|---|--:|--:|--:|--:|--:|---|--:|
 | cb3cf297 | 2026-12-31T08:00+01:00 | fix: louder, reliable timer sound on the baguette page, sound test | claude-code/claude-opus-5-6 | 16 | 5041053 | 4741815 | 12591 |  | 22/0/1/0/4 | 1.7 |
+| 0d1e1eb0 | 2026-12-31T08:02+01:00 | feat: baguette page checks for new versions and updates itself | claude-code/claude-opus-5-6 | 2 | 659741 | 651267 | 7031 |  | 57/0/1/0/13 | 4.1 |

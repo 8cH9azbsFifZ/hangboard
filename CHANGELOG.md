@@ -1,3 +1,4 @@
+- v0.67 - Baguette page checks for a new version on every start and updates itself, never during a workout
 - v0.66.1 - Baguette page: louder sound, audible with the iPhone muted, sound test
 - v0.66 - Standalone phone page with timer and grip display for the portable hangboard La Baguette
 - v0.65 - Exercises, abbreviated syntax, 7segment time display
