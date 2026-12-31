@@ -151,6 +151,8 @@ details > div { padding: 0 0 14px; display: flex; flex-direction: column; gap: 9
     <div class="wahl" id="modell" role="group" aria-label="Modell"><button data-w="alt">La Baguette</button><button data-w="evo">Baguette Evo</button></div>
     <div class="wahl" id="aufbau" role="group" aria-label="Aufhängung"><button data-w="haengt">Aufgehängt</button><button data-w="fuss">Fuß in der Schlinge</button></div>
     <div class="tafel neben" style="grid-template-columns:110px 1fr"><div id="aufbaubild"></div><p id="aufbautext"></p></div>
+    <button class="taste" id="tontest" style="background:var(--surface);min-height:48px">Ton testen</button>
+    <p class="klein">Nichts zu hören? Lautstärke hochdrehen und beim iPhone den Stummmodus ausschalten. Mit Ton hält der Timer laufende Musik an.</p>
   </section>
   <section id="ablegen">
     <h2>Ohne Netz nutzen</h2>
@@ -376,15 +378,30 @@ for (const g of ["modell", "aufbau"]) $(g).onclick = ev => { const b = ev.target
 $("einheiten").onclick = ev => {
   const b = ev.target.closest("button"); if (!b) return;
   if (b.dataset.h) { const k = (woche + 1) + b.dataset.h; if (st.fertig[k]) delete st.fertig[k]; else st.fertig[k] = Date.now(); merke(); zeichne(); }
-  else { tonAn(); starte(b.dataset.e, woche); }
+  else { tonAn(true); starte(b.dataset.e, woche); }
 };
 
 /* ---------- Ton und Bildschirm ---------- */
 let ac = null, sperre = null;
-function tonAn() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== "running") ac.resume(); } catch (_) {} }
+// Muss aus einem Antippen heraus laufen. "playback" lässt den Timer auch bei stumm geschaltetem iPhone klingen
+// (fremde Musik pausiert dann); mit "Ton aus" bleibt sie an.
+function tonAn(probe) {
+  try { if (navigator.audioSession) navigator.audioSession.type = st.ton ? "playback" : "ambient"; } catch (_) {}
+  if (!st.ton) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const los = () => { if (probe) { piep(780, .25); setTimeout(() => piep(1050, .4), 250); } };
+    if (ac.state === "running") los(); else ac.resume().then(los, () => {});
+  } catch (_) {}
+}
 function piep(hz, s) {
   if (!st.ton || !ac) return;
-  try { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.frequency.value = hz; g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.001, t + s); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + s); } catch (_) {}
+  try {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = "triangle"; o.frequency.value = hz;
+    g.gain.setValueAtTime(.9, t); g.gain.setValueAtTime(.9, t + s * .6); g.gain.linearRampToValueAtTime(.001, t + s);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + s);
+  } catch (_) {}
 }
 const brumm = m => { try { if (navigator.vibrate) navigator.vibrate(m); } catch (_) {} };
 async function wach() {
@@ -452,7 +469,8 @@ $("haupt").onclick = () => {
 $("vor").onclick = () => { tonAn(); weiter(); };
 $("zurueck").onclick = () => { setze(Math.max(0, L.i - 1)); bild(); };
 $("ende").onclick = schliesse;
-$("ton").onclick = () => { st.ton = !st.ton; merke(); tonAn(); bild(); };
+$("ton").onclick = () => { st.ton = !st.ton; merke(); tonAn(true); bild(); };
+$("tontest").onclick = () => { st.ton = true; merke(); tonAn(true); };
 document.addEventListener("visibilitychange", () => { if (document.hidden) halt(); });
 
 /* ---------- Start ---------- */
