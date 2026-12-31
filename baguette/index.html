@@ -195,6 +195,10 @@ details > div { padding: 0 0 14px; display: flex; flex-direction: column; gap: 9
       <p>Griffmaße: Händlerangaben und Produktfotos von YY Vertical. Im Zweifel gilt die eingravierte Zahl. Private Seite, ohne Verbindung zu YY Vertical.</p>
     </div></details>
   </section>
+  <section>
+    <button class="taste" id="suche" style="background:var(--surface);min-height:48px">Nach neuer Fassung suchen</button>
+    <p class="klein" id="stand2" aria-live="polite"></p>
+  </section>
 </main>
 
 <div id="lauf" hidden><div class="innen">
@@ -417,7 +421,7 @@ function starte(e, w, i = 0, rest = null) {
   if (rest !== null) L.rest = rest;
   $("start").hidden = true; $("lauf").hidden = false; scrollTo(0, 0); wach(); bild();
 }
-function schliesse() { L = null; try { if (sperre) sperre.release(); } catch (_) {} sperre = null; $("lauf").hidden = true; $("start").hidden = false; woche = naechste()[0]; zeichne(); scrollTo(0, 0); }
+function schliesse() { L = null; try { if (sperre) sperre.release(); } catch (_) {} sperre = null; $("lauf").hidden = true; $("start").hidden = false; woche = naechste()[0]; zeichne(); scrollTo(0, 0); if (wartet) neuLaden(); }
 function weiter() {
   if (L.i + 1 >= L.r.length) {
     st.fertig[(L.w + 1) + L.e] = Date.now(); merke(); L.fertig = true; L.laeuft = false; piep(660, .2); setTimeout(() => piep(990, .6), 220); brumm([200, 100, 400]); bild(); return;
@@ -476,7 +480,33 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) halt(
 /* ---------- Start ---------- */
 $("ablegen").hidden = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 zeichne();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+/* ---------- Neue Fassung suchen: beim Öffnen, beim Zurückkommen, bei neuem Netz und auf Knopfdruck ---------- */
+const FASSUNG = "0.67.0", sw = navigator.serviceWorker;
+let wartet = false, fragt = false;
+const melde = t => { $("stand2").textContent = `Fassung ${FASSUNG}. ${t}`; };
+function neuLaden() { if (L) { wartet = true; return; } try { sessionStorage.setItem("aktualisiert", "1"); } catch (_) {} location.reload(); }
+async function pruefe() {
+  if (!sw || !sw.controller || fragt) return;
+  fragt = true; melde("Suche nach einer neuen …");
+  const r = await new Promise(ok => {
+    const k = new MessageChannel(); k.port1.onmessage = e => ok(e.data); setTimeout(() => ok("offline"), 12000);
+    sw.controller.postMessage("pruefen", [k.port2]);
+  });
+  fragt = false;
+  const um = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  if (r === "neu") { melde("Neue Fassung geladen."); neuLaden(); }
+  else if (r === "aktuell") { let g = false; try { g = !!sessionStorage.getItem("aktualisiert"); sessionStorage.removeItem("aktualisiert"); } catch (_) {} melde(`${g ? "Gerade aktualisiert" : "Aktuell"}, geprüft um ${um} Uhr.`); }
+  else melde(`Um ${um} Uhr nicht erreichbar, läuft offline weiter.`);
+}
+melde("");
+if (sw) {
+  sw.addEventListener("message", e => { if (e.data === "neu") neuLaden(); });
+  sw.addEventListener("controllerchange", pruefe);
+  sw.register("sw.js", { updateViaCache: "none" }).then(a => { pruefe(); $("suche").onclick = () => { a.update().catch(() => {}); pruefe(); }; }).catch(() => {});
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pruefe(); });
+addEventListener("online", pruefe);
 </script>
 </body>
 </html>
